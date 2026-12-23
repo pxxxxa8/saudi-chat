@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#06402b">
+<title>Saudi Anonymous Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#06402b;--mid:#0b6b45;--leaf:#38c172;--mint:#e3f6ea;--ink:#0d241a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Alexandria,Tahoma,sans-serif;background:var(--deep);color:var(--ink)}
+main{height:100dvh;max-width:760px;margin:auto;display:flex;flex-direction:column;background:var(--mint)}
+header{background:var(--mid);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:1rem}
+#status{font-size:.75rem;opacity:.85}
+button{font:inherit;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--leaf);color:var(--ink);font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+#report{background:transparent;color:#fff;border:1px solid #ffffff66;font-size:.75rem;padding:6px 10px}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:80%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.me{align-self:flex-start;background:var(--mid);color:#fff;border-bottom-right-radius:4px}
+.them{align-self:flex-end;background:#fff;border-bottom-left-radius:4px}
+.sys{align-self:center;font-size:.8rem;color:var(--mid);text-align:center}
+footer{padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:2px solid var(--mint)}
+#skip{margin-top:6px;margin-right:auto;display:block;font-size:.72rem;padding:5px 12px;background:var(--mint);direction:ltr}
+#skip.ask{background:#b3261e;color:#fff}
+#gate{position:fixed;inset:0;background:var(--deep);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:20px;padding:24px;text-align:center;z-index:2}
+#gate h2{font-size:clamp(1.6rem,7vw,3rem);direction:ltr}
+#gate p{line-height:1.9;max-width:36ch}
+#gate[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="gate">
+  <h2>Saudi Anonymous Chat</h2>
+  <p>للي عمره 18 سنة وفوق. لا تعطي أحد اسمك أو صورك أو موقعك. إذا أحد أزعجك اضغط «بلّغ».</p>
+  <button id="start">عمري 18 أو أكثر، ابدأ</button>
+</div>
+<main>
+  <header><div><h1 dir="ltr">Saudi Anonymous Chat</h1><div id="status">غير متصل</div></div><button id="report">بلّغ</button></header>
+  <div id="log" aria-live="polite"></div>
+  <footer>
+    <form id="f"><input id="t" maxlength="500" placeholder="اكتب رسالتك" autocomplete="off"><button>أرسل</button></form>
+    <button id="skip">Skip</button>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let ws, timer;
+function add(text, cls){ const d=document.createElement('div'); d.className='m '+cls; d.dir='auto'; d.textContent=text; $('log').append(d); $('log').scrollTop=1e9; }
+const status = t => $('status').textContent = t;
+const tx = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen = () => tx({type:'find'});
+  ws.onclose = () => { status('انقطع الاتصال، نعيد المحاولة'); setTimeout(connect, 3000 + Math.random()*4000); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if(m.type==='waiting'){ $('log').replaceChildren(); status('ندور لك أحد'); }
+    if(m.type==='matched'){ $('log').replaceChildren(); status('متصل مع مجهول'); add('سلّم على الطرف الثاني','sys'); }
+    if(m.type==='msg') add(m.text,'them');
+    if(m.type==='sent') add(m.text,'me');
+    if(m.type==='warn') add(m.text,'sys');
+    if(m.type==='left'){ status('الطرف الثاني طلع'); add('اضغط Skip عشان تلقى غيره','sys'); }
+  };
+}
+$('start').onclick = () => { $('gate').hidden = true; connect(); };
+$('f').onsubmit = e => { e.preventDefault(); const v=$('t').value.trim(); if(v){ tx({type:'msg',text:v}); $('t').value=''; } };
+function reset(){ clearTimeout(timer); $('skip').textContent='Skip'; $('skip').classList.remove('ask'); }
+$('skip').onclick = () => {
+  if($('skip').classList.contains('ask')){ reset(); tx({type:'find'}); }
+  else { $('skip').textContent='Are you sure?'; $('skip').classList.add('ask'); timer=setTimeout(reset,3000); }
+};
+$('report').onclick = () => tx({type:'report'});
+</script>
+</body>
+</html>
